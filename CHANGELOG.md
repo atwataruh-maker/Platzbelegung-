@@ -1,5 +1,10 @@
 # Änderungen
 
+## v0.15.1 — 26.11.2026 · Damen in der Halle
+
+- Hallenplan: VfL Ramsdorf Damen fest mittwochs 19:30–21:00 Uhr in der Walburgishalle. Die verbleibende freie Hallenzeit am Mittwoch ist 21:00–21:30 Uhr.
+- STRATO-Update: [Anleitung](UPDATE-0.15.1.md) – nur `server/hallenplan.json` und die Versionsanzeige ändern sich.
+
 ## v0.15.0 — 19.11.2026 · Hallenplan
 
 - Reiter Plätze mit Umschalter „Plätze | Halle“. Die Hallenansicht zeigt für den gewählten Tag Paulushalle und Walburgishalle mit Trainingszeiten der Teams und freien Fußball-Hallenzeiten.

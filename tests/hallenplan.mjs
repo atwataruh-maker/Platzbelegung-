@@ -15,7 +15,7 @@ for(const s of plan.slots){
 for(const h of halls)for(let d=0;d<7;d++){const list=plan.slots.filter(s=>s.hall===h&&s.day===d).sort((a,c)=>a.start.localeCompare(c.start));for(let i=1;i<list.length;i++)assert.ok(list[i-1].end<=list[i].start,`overlap ${h} day ${d}`);}
 // Transcription of the supplied plan (team trainings).
 const teams=plan.slots.filter(s=>s.team).map(s=>`${s.day} ${s.hall} ${s.start}-${s.end} ${s.team}`);
-assert.deepEqual(teams,['1 walburgis 17:30-19:00 E3-Junioren','2 paulus 17:00-18:00 E1-Juniorinnen','2 paulus 18:00-19:30 E2-Junioren','3 walburgis 17:00-18:30 G-Junioren','3 walburgis 18:30-19:30 F1-Junioren','4 walburgis 17:00-18:00 F2-Junioren','6 paulus 10:00-11:30 Futziball-Mannschaft']);
+assert.deepEqual(teams,['1 walburgis 17:30-19:00 E3-Junioren','2 paulus 17:00-18:00 E1-Juniorinnen','2 paulus 18:00-19:30 E2-Junioren','3 walburgis 17:00-18:30 G-Junioren','3 walburgis 18:30-19:30 F1-Junioren','3 walburgis 19:30-21:00 VfL Ramsdorf Damen','4 walburgis 17:00-18:00 F2-Junioren','6 paulus 10:00-11:30 Futziball-Mannschaft']);
 // Day view: Tuesday 24.11.2026, sorted per hall, free times flagged.
 const tue=hallDay(plan,'2026-11-24');
 assert.equal(tue.active,true);assert.equal(tue.teams,2);assert.equal(tue.free,3);
