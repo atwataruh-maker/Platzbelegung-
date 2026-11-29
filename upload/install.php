@@ -17,7 +17,7 @@ try{
    if(is_file(App::storage().'/installed.lock'))throw new RuntimeException('Bereits installiert.');
    foreach(explode(';',file_get_contents(__DIR__.'/server/schema.sql')) as $sql)if(trim($sql))DB::get()->exec($sql);
    if((int)DB::query('SELECT COUNT(*) FROM vfl_admins')->fetchColumn()>0)throw new RuntimeException('Bereits installiert.');
-   DB::query('INSERT INTO vfl_admins (username,password_hash,created_at) VALUES (?,?,?)',[$user,password_hash($pass,PASSWORD_DEFAULT),gmdate('c')]);
+   DB::query("INSERT INTO vfl_admins (username,password_hash,created_at,display_name,roles) VALUES (?,?,?,?,'admin')",[$user,password_hash($pass,PASSWORD_DEFAULT),gmdate('c'),$user]);
    if(file_put_contents(App::storage().'/installed.lock',gmdate('c'))===false)throw new RuntimeException('Admin angelegt. Bitte install.php löschen und den Setup-Schlüssel entfernen.');$done=true;
   }finally{flock($lock,LOCK_UN);fclose($lock);}
  }

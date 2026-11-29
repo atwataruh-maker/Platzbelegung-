@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace Vfl;
 final class App {
+ /** Signed-in devices stay signed in for 14 days of inactivity (explicit sign-out ends it). */
+ public const SESSION=1209600;
  private static array $config=[];
  public static function boot():void{
   $file=dirname(__DIR__).'/config.php';if(!is_file($file))throw new \RuntimeException('Bitte config.php gemäß INSTALLATION.md einrichten.');
@@ -11,9 +13,9 @@ final class App {
   if($parts['scheme']!=='https'&&!in_array($parts['host'],['localhost','127.0.0.1'],true))throw new \RuntimeException('HTTPS ist für den Betrieb erforderlich.');
   date_default_timezone_set('Europe/Berlin');
   $dir=self::storage();foreach(['','/cache','/sessions'] as $sub)if(!is_dir($dir.$sub)&&!mkdir($dir.$sub,0700,true)&&!is_dir($dir.$sub))throw new \RuntimeException('Speicherverzeichnis nicht verfügbar.');
-  session_save_path($dir.'/sessions');ini_set('session.use_strict_mode','1');ini_set('session.use_only_cookies','1');
-  session_name('vfl_'.substr(hash('sha256',$url),0,12));session_set_cookie_params(['lifetime'=>0,'path'=>self::base().'/','secure'=>$parts['scheme']==='https','httponly'=>true,'samesite'=>'Lax']);session_start();
-  if(isset($_SESSION['admin'])&&time()-($_SESSION['last_seen']??0)>7200){$_SESSION=[];session_regenerate_id(true);}
+  session_save_path($dir.'/sessions');ini_set('session.use_strict_mode','1');ini_set('session.gc_maxlifetime',(string)self::SESSION);ini_set('session.use_only_cookies','1');
+  session_name('vfl_'.substr(hash('sha256',$url),0,12));session_set_cookie_params(['lifetime'=>self::SESSION,'path'=>self::base().'/','secure'=>$parts['scheme']==='https','httponly'=>true,'samesite'=>'Lax']);session_start();
+  if(isset($_SESSION['admin'])&&time()-($_SESSION['last_seen']??0)>self::SESSION){$_SESSION=[];session_regenerate_id(true);}
   if(isset($_SESSION['admin']))$_SESSION['last_seen']=time();
   $_SESSION['csrf']??=bin2hex(random_bytes(32));
  }

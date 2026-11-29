@@ -6,8 +6,8 @@ final class Helpers {
  private static function record(array $r):array{unset($r['created_by']);$r['hours']=$r['hours']===null?null:(float)$r['hours'];$r['is_example']=(int)$r['is_example'];return $r;}
  private static function text(array $body,string $key,int $min,int $max):string{if(!isset($body[$key])||!is_string($body[$key]))App::json(['error'=>'Bitte alle Pflichtfelder ausfüllen.'],400);$s=trim($body[$key]);$len=mb_strlen($s);if($len<$min||$len>$max)App::json(['error'=>'Ungültige Länge für '.$key.'.'],400);return $s;}
  public static function handle(string $method):never{
-  if($method==='GET'){$rows=DB::query('SELECT * FROM vfl_helper_requests ORDER BY status DESC, created_at DESC, id')->fetchAll();App::json(['records'=>array_map([self::class,'record'],$rows),'canManage'=>(bool)App::admin()]);}
-  if(!App::admin())App::json(['error'=>'Bitte als Admin anmelden, um Gesuche zu verwalten.'],403);App::mutation();$body=App::body();
+  if($method==='GET'){$rows=DB::query('SELECT * FROM vfl_helper_requests ORDER BY status DESC, created_at DESC, id')->fetchAll();App::json(['records'=>array_map([self::class,'record'],$rows),'canManage'=>Accounts::can('helfer')]);}
+  if(!Accounts::can('helfer'))App::json(['error'=>'Bitte mit einem Konto mit der Rolle „Helferbörse“ anmelden, um Gesuche zu verwalten.'],403);App::mutation();$body=App::body();
   if($method==='POST'){
    if(array_diff(array_keys($body),['id','title','description','category','hours','location','timeframe','contact']))App::json(['error'=>'Unbekannte Eingabefelder.'],400);
    $id=self::text($body,'id',36,36);if(!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/Di',$id))App::json(['error'=>'Ungültige Kennung.'],400);

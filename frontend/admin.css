@@ -1,0 +1,24 @@
+.admin-main .admin-card+.admin-card{margin-top:16px}
+.admin-card h2{font-size:21px;margin:0 0 4px}.admin-card h3{font-size:15px;margin:20px 0 8px}
+.admin-form{display:grid;gap:8px;max-width:440px;margin-top:12px}
+.admin-form button[type=submit]{margin-top:6px;justify-self:start}
+.admin-hint{font-size:13px;color:#5b6b80;line-height:1.5;margin:4px 0}
+.admin-ok{font-size:13px;color:#1c7a3a;background:#e6f6ea;border-radius:9px;padding:8px 11px;margin:8px 0}
+.admin-links{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0 16px}
+.admin-box{border:1px solid #e0e6ef;border-radius:12px;padding:10px 14px;margin:12px 0}
+.admin-box summary{cursor:pointer;font-weight:700;font-size:14px}
+.admin-inline{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px;max-width:440px}
+.admin-roles{display:flex;flex-wrap:wrap;gap:6px}
+.admin-roles label{display:inline-flex;align-items:center;gap:6px;border:1px solid #cfd9e5;border-radius:999px;padding:6px 11px;font-size:13px;font-weight:650;color:#33465e;cursor:pointer;background:#fff}
+.admin-roles label.on{background:#e2f2ff;border-color:#9cc6ea;color:#14507f}
+.admin-roles input{accent-color:#176bb0}
+.admin-accounts{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.admin-accounts>li{border:1px solid #e0e6ef;border-radius:12px;padding:12px;display:grid;gap:9px}
+.admin-accounts>li.inactive{opacity:.6;background:#f7f8fa}
+.admin-acc-head b{display:block;font-size:15px}.admin-acc-head small{font-size:12px;color:#64748d}
+.admin-acc-actions{display:flex;flex-wrap:wrap;gap:8px}
+.admin-log{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px;font-size:13px}
+.admin-log li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;border-bottom:1px solid #edf0f6;padding-bottom:8px}
+.admin-log time{color:#64748d;font-variant-numeric:tabular-nums}.admin-log b{color:#203555}
+.admin-log span{grid-column:1/-1;color:#42597d;overflow-wrap:anywhere}
+.admin-link{border:0;background:none;color:#176bb0;text-decoration:underline;font:inherit;font-size:14px;margin-top:12px;cursor:pointer}

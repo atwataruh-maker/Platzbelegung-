@@ -1,5 +1,18 @@
 # Änderungen
 
+## v0.16.0 — 29.11.2026 · Konten, Rollen und Tagesänderungen
+
+- **Persönliche Konten mit Rollen:** Hauptadmin, Plätze, Kabinen, Helferbörse. Der Hauptadmin legt Konten unter „Admin-Anmeldung“ an, vergibt Rollen, deaktiviert Konten und setzt Passwörter zurück.
+- **Standard-Startpasswort:** Neue und zurückgesetzte Konten bekommen es; nach der ersten Anmeldung muss ein eigenes Passwort (mind. 10 Zeichen) festgelegt werden, vorher gibt es keine Rechte.
+- **Tagesänderungen Kabinen** (Rolle Kabinen): Kachel antippen oder am PC per Drag & Drop in eine andere Kabine ziehen, Notiz, Zurücksetzen. Die Auswahl zeigt für jede Kabine, ob es passt, mit wem geteilt wird und wer dafür umzieht.
+- **Tagesänderungen Plätze** (Rolle Plätze): Training auf andere Fläche verschieben (Menü oder Drag & Drop), Zeit für den Tag ändern, absagen, Notiz, Zurücksetzen. Die Auswahl zeigt, wer dafür ausweichen muss.
+- Manuelle Änderungen gelten nur für den gewählten Tag, haben Vorrang und werden nie automatisch verdrängt; alle anderen Mannschaften werden darum herum geplant. Eine Absage gibt auch die Kabine frei.
+- **Regelverstöße** (z. B. Überschneidung mit einem Spiel, Jungen- und Mädchenteam in einer Kabine) sind erlaubt, verlangen aber einen Grund, der für alle sichtbar ist.
+- Für alle sichtbar: „Manuell geändert · Name“ mit Notiz/Grund auf der Karte, Hinweis oben auf der Seite und unter „Heute wichtig“.
+- **Protokoll** für den Hauptadmin: Anmeldungen, Kontoänderungen und alle Tagesänderungen.
+- Angemeldet bleibt man auf dem eigenen Gerät 14 Tage (bisher 2 Stunden), Abmelden jederzeit.
+- Datenbank wird beim ersten Aufruf automatisch erweitert; das bisherige Admin-Konto wird Hauptadmin. STRATO-Update: [Anleitung](UPDATE-0.16.0.md).
+
 ## v0.15.1 — 26.11.2026 · Damen in der Halle
 
 - Hallenplan: VfL Ramsdorf Damen fest mittwochs 19:30–21:00 Uhr in der Walburgishalle. Die verbleibende freie Hallenzeit am Mittwoch ist 21:00–21:30 Uhr.

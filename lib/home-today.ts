@@ -1,6 +1,7 @@
 import type {MatchSchedule} from './matches';
 import type {Allocation} from './pitch-allocation';
-import type {CabinPlan} from './cabin-allocation';
+import {CABINS,type CabinPlan} from './cabin-allocation';
+const CABIN_NAME:Record<string,string>=Object.fromEntries(CABINS.map(c=>[c.id,c.name]));
 export type TodayData={date:string;schedule:MatchSchedule|null;allocation:Allocation&{cabins:CabinPlan}};
 export type TodayCard={id:'games'|'pitch'|'cabins';label:string;title:string;lines:string[];detail?:string;warning:boolean;link:string;action:string};
 export function todayCards(date:string,data:TodayData|null,loading:boolean,error:boolean):TodayCard[]{
@@ -21,8 +22,8 @@ export function todayCards(date:string,data:TodayData|null,loading:boolean,error
  games.warning=!complete;games.detail=!complete?'Vorläufiger Stand – weitere Spiele oder Änderungen sind möglich.':matches.length>2?`Alle ${matches.length} Spiele über den Direktlink.`:undefined;
  const pitch=base[1],cabins=base[2];
  for(const [card,confirmed,changes,conflicts,regular] of [
-  [pitch,complete&&a.automatic,[...(a.cancelled??[]).map(c=>`${c.team} · ${c.time}\nTraining entfällt\nGrund: ${c.reason}`),...a.changes.map(c=>`${c.team} · ${c.time}\n${c.from} → ${c.to}\nGrund: ${c.reason}`)],a.conflicts,'Platzbelegung'],
-  [cabins,complete&&a.cabins.confirmed,a.cabins.notes??[],a.cabins.conflicts,'Kabinenbelegung']
+  [pitch,complete&&a.automatic,[...(a.manual??[]).filter(m=>m.action!=='cancel').map(m=>`${m.team} · ${m.newTime??m.time}\n${m.action==='move'?`${m.from} → ${m.to}`:'Hinweis'}${m.note?'\n'+m.note:''}\nManuell geändert${m.by?' von '+m.by:''}`),...(a.cancelled??[]).map(c=>`${c.team} · ${c.time}\nTraining entfällt\nGrund: ${c.reason}`),...a.changes.map(c=>`${c.team} · ${c.time}\n${c.from} → ${c.to}\nGrund: ${c.reason}`)],a.conflicts,'Platzbelegung'],
+  [cabins,complete&&a.cabins.confirmed,[...a.cabins.bookings.filter(b=>b.manual).map(b=>`${b.team} · ${b.room?CABIN_NAME[b.room]:'ohne Kabine'}${b.manual?.note?'\n'+b.manual.note:''}\nManuell geändert${b.manual?.by?' von '+b.manual.by:''}`),...(a.cabins.notes??[])],a.cabins.conflicts,'Kabinenbelegung']
  ] as const){
   card.warning=!!changes.length||!!conflicts.length||!confirmed;
   card.title=conflicts.length?'Heute ist Abstimmung nötig':changes.length?`${changes.length} ${changes.length===1?'Änderung':'Änderungen'} heute`:confirmed?`Reguläre ${regular}`:'Belegung noch vorläufig';

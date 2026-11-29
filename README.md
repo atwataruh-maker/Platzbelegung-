@@ -1,10 +1,10 @@
-# VfL Ramsdorf Vereins-App · v0.15.1 · PHP/STRATO
+# VfL Ramsdorf Vereins-App · v0.16.0 · PHP/STRATO
 
 **Branch `strato-php`: eigenständig auf PHP-Webhosting betreibbare Vereins-App.**
 
 Platzbelegung, Kabinenbelegung, Spiele & Ergebnisse, Breitensport, Helferbörse und eigener Admin-Login. Neue Startseite mit Tageshinweisen, Ergebnissen der letzten 48 Stunden und aktuellem Bomber. PHP verarbeitet Spiele und berechnet die Platz- und Kabinenbelegung. Gesuche werden in MySQL/MariaDB gespeichert.
 
-**Bestehende Installation aktualisieren:** [Update 0.15.1](UPDATE-0.15.1.md) · [Fertiges Update-ZIP](vfl-update-0.15.1.zip). Von v0.11.x zuerst [Update 0.13.0](UPDATE-0.13.0.md).
+**Bestehende Installation aktualisieren:** [Update 0.16.0](UPDATE-0.16.0.md) · [Fertiges Update-ZIP](vfl-update-0.16.0.zip). Von v0.11.x zuerst [Update 0.13.0](UPDATE-0.13.0.md).
 
 ## Direkt installieren
 
@@ -21,7 +21,8 @@ Voraussetzung: PHP >=8.2 mit curl, mbstring, DOM/XML, PDO/pdo_mysql, MySQL 8 ode
 - Alle Jugendteams gleichen Geschlechts dürfen Kabinen teilen; Heim und Gast bleiben getrennt.
 - Freie Auswärtskabinen auch für Heimteams; unklare Zuordnungen werden angezeigt.
 - Am eigenen Spieltag (Heim, Auswärts, Vereinsduell) entfällt das Training der Mannschaft; zusammengelegte Gruppen trainieren weiter.
-- Gesuche erstellen, abschließen und wieder öffnen, nur mit Admin-Anmeldung.
+- Gesuche erstellen, abschließen und wieder öffnen, nur mit der Rolle Helferbörse.
+- Tagesänderungen an Plätzen und Kabinen nur mit den Rollen Plätze bzw. Kabinen; sie gelten nur für einen Tag und haben Vorrang vor der Automatik.
 
 ## Entwicklung und Tests
 
@@ -33,7 +34,7 @@ npm run build
 npm run package
 ```
 
-`npm test` benötigt PHP (alternativ `PHP_BIN=/pfad/php npm test`). Die Referenztests prüfen PHP gegen die bisherige TypeScript-Implementierung. Zusätzlicher HTTP-/MySQL-Integrationstest: `node tests/http.mjs http://127.0.0.1:8080` mit ausschließlich lokaler Testinstallation und den in der Datei genannten Test-Umgebungsvariablen.
+`npm test` benötigt PHP (alternativ `PHP_BIN=/pfad/php npm test`). Die Referenztests prüfen PHP gegen die bisherige TypeScript-Implementierung. Zusätzliche HTTP-/MySQL-Integrationstests: `node tests/http.mjs http://127.0.0.1:8080`, danach `TEST_DOCROOT=… node tests/http-accounts.mjs http://127.0.0.1:8080` (Konten, Rollen, Tagesänderungen) mit ausschließlich lokaler Testinstallation und den in der Datei genannten Test-Umgebungsvariablen.
 
 Alle Zugangsdaten bleiben in der ignorierten `config.php`. Die Helferbörse startet leer; bestehende Produktionsdaten müssen separat übertragen werden. Die Laufzeit verwendet als externe Datenquellen weiterhin FUSSBALL.DE und die Vereinswebsite (Logos, Bomber, Breitensport-Kurse).
 
@@ -56,3 +57,10 @@ Wochenplan Mo–Sa mit Filter nach Zielgruppe, Kursübersicht mit freien Plätze
 ## Hallenplan (Reiter Plätze → „Halle“)
 
 Zusätzliche Hallenzeiten im Winter, getrennt von der Platzbelegung. Daten in `server/hallenplan.json`: `validFrom`/`validTo`, Hallen und Zeitfenster (`day` 0 = Sonntag … 6 = Samstag). Fenster ohne `team` erscheinen als „Freie Fußball-Hallenzeit“. Außerhalb des Gültigkeitszeitraums zeigt die App „An diesem Tag gilt kein Hallenplan“.
+
+## Konten, Rollen und Tagesänderungen
+
+- Verwaltung unter `/admin`: Der **Hauptadmin** legt das Standard-Startpasswort fest, legt Konten an (Name, Benutzername, Rollen), setzt Passwörter auf das Startpasswort zurück und deaktiviert Konten. Er sieht das Protokoll.
+- Rollen: **Plätze** (Tagesänderungen Platzbelegung), **Kabinen** (Tagesänderungen Kabinen), **Helferbörse** (Gesuche), **Hauptadmin** (alles).
+- Tagesänderungen werden in `vfl_overrides` gespeichert und in `/api/belegung` und `/api/heute` eingerechnet. Endpunkte: `POST/DELETE /api/aenderungen`, `GET /api/aenderungen/optionen`, `/api/konten`, `/api/protokoll`.
+- Regelverstöße liefern `409` mit `issues`; mit `reason` wird gespeichert.

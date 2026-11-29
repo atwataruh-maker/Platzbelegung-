@@ -1,7 +1,9 @@
 import {isMatchDate,type Match,type MatchSchedule} from './matches';
 import {BACK,FRONT,TURF,MAIN,trainingsFor,reservesFor,minutes,clock,fieldLabel,type Field,type Segment,type Training} from './training-plan';
-export type Booking = {id:string;kind:'training'|'match'|'reserve';title:string;segments:Segment[];original?:Segment[];moved?:boolean;reason?:string;kickoff?:string;url?:string;teams?:{home:string;away:string;homeLogo?:string;awayLogo?:string};category?:string;clubTeams?:string[]};
-export type Allocation = {date:string;bookings:Booking[];changes:{team:string;time:string;from:string;to:string;reason:string}[];cancelled:{team:string;time:string;from:string;reason:string}[];conflicts:string[];warnings:string[];automatic:boolean};
+export type Booking = {id:string;kind:'training'|'match'|'reserve';title:string;segments:Segment[];original?:Segment[];moved?:boolean;reason?:string;kickoff?:string;url?:string;teams?:{home:string;away:string;homeLogo?:string;awayLogo?:string};category?:string;clubTeams?:string[];manual?:ManualChange};
+/** Day-specific manual change (server side, see server/Overrides.php). */
+export type ManualChange={team:string;time:string;from:string;action:'move'|'cancel'|'note';to?:string;newTime?:string;note?:string|null;reason?:string|null;by?:string|null};
+export type Allocation = {date:string;bookings:Booking[];changes:{team:string;time:string;from:string;to:string;reason:string}[];cancelled:{team:string;time:string;from:string;reason:string;manual?:boolean;id?:string}[];manual?:ManualChange[];conflicts:string[];warnings:string[];automatic:boolean};
 /** "VfL Ramsdorf 2" in "D-Junioren" → "D2-Junioren" (only names that exist in the training plan). */
 export function clubTeam(team:string,category:string,trainingNames:string[]):string|undefined{
  const name=team.match(/^VfL\s+Ramsdorf(?:\s+(I|II|III|IV|[1-9]\d*))?$/i);

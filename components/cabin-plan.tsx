@@ -1,20 +1,29 @@
+import type React from 'react';
 import {DoorOpen,Users} from 'lucide-react';
-import {CABINS,GENDER_LABEL,isGroundsUser,type CabinPlan as Plan} from '@/lib/cabin-allocation';
+import {CABINS,GENDER_LABEL,isGroundsUser,type CabinPlan as Plan,type CabinBooking} from '@/lib/cabin-allocation';
+import {ManualBadge,type EditOption} from '@/components/day-edit';
 import {clock} from '@/lib/training-plan';
 
-export function CabinPlan({plan,title='Kabinenbelegung'}:{plan:Plan;title?:string}){
+/** Edit hooks (only when signed in with the Kabinen role and the edit mode is on). */
+export type CabinEdit={onTap:(b:CabinBooking)=>void;dragging:string|null;onDragStart:(team:string)=>void;onDragEnd:()=>void;onDrop:(room:string)=>void;targets:Record<string,EditOption>|null};
+export function CabinPlan({plan,title='Kabinenbelegung',edit}:{plan:Plan;title?:string;edit?:CabinEdit}){
  const unassigned=plan.bookings.filter(b=>!b.room);
  return <section className="pitch-section cabin-section" aria-labelledby="cabin-title">
   <div className="pitch-section-heading"><div><p className="eyebrow">Dein Tagesplan</p><h2 id="cabin-title">{title}</h2></div><span>4 Kabinen</span></div>
   <div className="cabin-grid">{CABINS.map(cabin=>{
    const entries=plan.bookings.filter(b=>b.room===cabin.id);
-   return <section key={cabin.id} className="cabin-room" aria-label={cabin.name}>
+   const target=edit?.dragging&&edit.targets?edit.targets[cabin.id]:null;
+   return <section key={cabin.id} className={'cabin-room'+(target&&target.status!=='current'?(target.status==='ok'?' de-drop-ok':' de-drop-issue'):'')} aria-label={cabin.name}
+    onDragOver={edit?e=>{if(edit.dragging)e.preventDefault();}:undefined} onDrop={edit?e=>{e.preventDefault();if(edit.dragging)edit.onDrop(cabin.id);}:undefined}>
     <header><DoorOpen size={21}/><div><h3>{cabin.name}</h3></div></header>
-    {entries.length?<ul>{entries.map(b=><li key={b.id} className={'cabin-booking '+b.gender}>
+    {target&&target.status!=='current'&&<span className="de-drop-label">{target.status==='ok'?'✓ Hier ablegen'+(target.sharing?.length?' · teilt mit '+target.sharing.join(', '):''):'✕ '+target.issues[0]}</span>}
+    {entries.length?<ul>{entries.map(b=><li key={b.id} className={'cabin-booking '+b.gender+(edit?' de-editable':'')+(edit?.dragging===b.team?' de-dragging':'')}
+     {...(edit?{role:'button',tabIndex:0,'aria-label':b.team+' bearbeiten',draggable:true,onClick:()=>edit.onTap(b),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();edit.onTap(b);}},onDragStart:(e:React.DragEvent)=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',b.team);edit.onDragStart(b.team);},onDragEnd:()=>edit.onDragEnd()}:{})}>
      <div className="cabin-time"><time>{clock(b.start)}–{clock(b.end)}</time></div>
      <strong>{b.team}</strong><div className="cabin-meta">{b.category&&<span>{b.category}</span>}<span>{b.activities.join(' + ')}</span>{isGroundsUser(b)&&<span>1 Mannschaft · 10 Spieler</span>}</div>
      {(()=>{const others=entries.filter(o=>o.id!==b.id&&b.sharingWith?.includes(o.team)&&o.start<b.end&&b.start<o.end);
       return others.length>0&&<p className="cabin-sharing"><Users size={13} aria-hidden="true"/> Geteilt mit {others.map(o=>`${o.team} (${clock(Math.max(b.start,o.start))}–${clock(Math.min(b.end,o.end))})`).join(', ')}</p>;})()}
+     <ManualBadge manual={b.manual}/>
     </li>)}</ul>:<p className="pitch-empty">{plan.confirmed?'Keine Belegung im Tagesplan':'Keine bekannte Belegung'}</p>}
    </section>;
   })}</div>

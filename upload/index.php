@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-use Vfl\{App,Auth,Helpers,Matches,Planning,Cabins,Recent,Bomber,Breitensport};
+use Vfl\{App,Auth,Helpers,Matches,Planning,Cabins,Recent,Bomber,Breitensport,Accounts,Overrides};
 try{
  require __DIR__.'/server/bootstrap.php';$nonce=App::headers();
  $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);$base=App::base();
@@ -9,7 +9,11 @@ try{
  $method=$_SERVER['REQUEST_METHOD'];
  if($route==='/api/auth')Auth::handle($method);
  if($route==='/api/helfer')Helpers::handle($method);
+ if($route==='/api/konten')Accounts::handle($method);
+ if($route==='/api/aenderungen')Overrides::handle($method);
  if($method!=='GET'&&$method!=='HEAD')App::json(['error'=>'Methode nicht erlaubt.'],405);
+ if($route==='/api/protokoll')Accounts::protocol();
+ if($route==='/api/aenderungen/optionen')Overrides::options();
  if(in_array($route,['/api/ergebnisse','/api/bomber'],true)){
   session_write_close();
   try{App::json($route==='/api/bomber'?Bomber::load():Recent::load());}
@@ -33,7 +37,7 @@ try{
   session_write_close();$schedule=null;
   try{$schedule=Matches::load($from,$to);}catch(Throwable $e){error_log('VfL match source: '.$e->getMessage());if($route==='/api/spiele')App::json(['error'=>'Spiele derzeit nicht erreichbar. Bitte erneut versuchen oder FUSSBALL.DE öffnen.'],502);}
   if($route==='/api/spiele')App::json($schedule);
-  $a=Planning::allocate($from,$schedule);$a['cabins']=Cabins::allocate($a,$schedule);$a['source']=['state'=>'verified','origin'=>'upload','checkedAt'=>'2026-10-16T05:19:08.343157+00:00'];$a['season']='Aktuelle Saison · Sommerplan';$a['matchesRetrievedAt']=$schedule['retrievedAt']??null;if($route==='/api/heute')App::json(['date'=>$from,'schedule'=>$schedule,'allocation'=>$a]);App::json($a);
+  $a=Overrides::plan($from,$schedule);$a['source']=['state'=>'verified','origin'=>'upload','checkedAt'=>'2026-10-16T05:19:08.343157+00:00'];$a['season']='Aktuelle Saison · Sommerplan';$a['matchesRetrievedAt']=$schedule['retrievedAt']??null;if($route==='/api/heute')App::json(['date'=>$from,'schedule'=>$schedule,'allocation'=>$a]);App::json($a);
  }
  if($route==='/api/plan'){header('Location: '.$base.'/belegungsplan-sommer-2026.pdf',true,302);exit;}
  if(!in_array($route,['/','/platzbelegung','/kabinenbelegung','/breitensport','/ehrenamt','/bomber','/admin'],true)){http_response_code(404);echo 'Seite nicht gefunden.';exit;}

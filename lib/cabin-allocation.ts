@@ -15,7 +15,7 @@ export const GENDER_LABEL:Record<Gender,string>={male:'Jungen / Männer',female:
 export const CABIN_TIMES={trainingBefore:15,trainingAfter:15,matchAfterPitch:15};
 export type CabinBooking={
  id:string;team:string;clubTeam?:string;category?:string;gender:Gender;start:number;end:number;room:CabinId|null;
- playerCount?:number;teamCount?:number;fixed:CabinId|null;guest:boolean;shareEligible:boolean;sharingWith?:string[];activities:string[];sourceIds:string[];reason?:string;
+ playerCount?:number;teamCount?:number;fixed:CabinId|null;guest:boolean;shareEligible:boolean;sharingWith?:string[];manual?:{note?:string|null;reason?:string|null;by?:string|null};activities:string[];sourceIds:string[];reason?:string;
 };
 export type CabinPlan={bookings:CabinBooking[];confirmed:boolean;conflicts:string[];notes?:string[]};
 const concurrent=(a:CabinBooking,b:CabinBooking)=>a.start<b.end&&b.start<a.end;

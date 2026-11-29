@@ -2,6 +2,10 @@
 declare(strict_types=1);
 namespace Vfl;
 final class Cabins {
+ public const ROOMS=['home1','home2','shared','away1'];
+ /** A manually chosen room behaves like a fixed room for planning, but not for the sharing rules. */
+ private static function unfixed(array $b):array{return empty($b['manualRoom'])?$b:array_replace($b,['fixed'=>null]);}
+ public static function name(string $room):string{return self::roomName($room);}
  private static function concurrent(array $a,array $b):bool{return $a['start']<$b['end']&&$b['start']<$a['end'];}
  private static function gender(string $s):string{$f=(bool)preg_match('/Juniorinnen|Damen|Frauen/i',$s);$m=(bool)preg_match('/Junioren|Herren|Männer/i',$s);return $f===$m?'unknown':($f?'female':'male');}
  private static function youth(string $s):bool{if(!preg_match('/^(.+)-Junior(?:en|innen)$/Di',$s,$m))return false;foreach(preg_split('/\s*[\/-]\s*/',$m[1]) as $part)if(!preg_match('/^[A-G]\d*$/Di',$part))return false;return true;}
@@ -24,7 +28,8 @@ final class Cabins {
   if(in_array($b['team'],['D1-Junioren','E2-Junioren'],true))return 'shared';return null;
  }
  private static function rooms(array $b,string $date):array{if($b['fixed'])return [$b['fixed']];if(self::women($b))return ['home1','home2'];$regular=self::groundsUser($b)?['away1','shared','home2','home1']:($b['guest']?['away1','shared']:['shared','home1','home2','away1']);$preferred=self::preferredRoom($b,$date);return $preferred?[$preferred,...array_values(array_filter($regular,fn($r)=>$r!==$preferred))]:$regular;}
- public static function allocate(array $allocation,?array $schedule,bool $includeChanges=true):array{
+ /** $manual: day-specific room by team, e.g. ['D2-Junioren'=>['room'=>'shared','note'=>'…','by'=>'Max']] or ['note'=>'…'] only. */
+ public static function allocate(array $allocation,?array $schedule,bool $includeChanges=true,array $manual=[]):array{
   $date=$allocation['date'];$requests=[];$trainingNames=[...array_column(array_filter($allocation['bookings'],fn($b)=>$b['kind']==='training'),'title'),...array_column($allocation['cancelled']??[],'team')];
   foreach($allocation['bookings'] as $b){
    if($b['kind']==='reserve')continue;$segments=$b['segments']?:($b['original']??[]);if(!$segments)continue;
@@ -47,9 +52,12 @@ final class Cabins {
    if($same!==null){$b=&$merged[$same];$b['start']=min($b['start'],$r['start']);$b['end']=max($b['end'],$r['end']);if(!isset($b['category'])&&isset($r['category']))$b['category']=$r['category'];$b['shareEligible']=$b['shareEligible']&&$r['shareEligible'];$b['activities']=array_values(array_unique([...$b['activities'],...$r['activities']]));$b['sourceIds']=[...$b['sourceIds'],...$r['sourceIds']];unset($b);}else $merged[]=$r;
   }
   $fixed=[];$pending=[];$unknown=[];
-  foreach($merged as $b){if($b['gender']==='unknown'&&!self::groundsUser($b))$unknown[]=$b;elseif($b['fixed']){$b['room']=$b['fixed'];$fixed[]=$b;}}
+  foreach($merged as &$b){$m=$manual[$b['team']]??null;if(!$m)continue;$b['manual']=array_intersect_key($m,array_flip(['note','reason','by']));
+   if(isset($m['room'])&&in_array($m['room'],self::ROOMS,true)){$b['fixed']=$m['room'];$b['manualRoom']=true;}}unset($b);
+  foreach($merged as $b){if(!empty($b['manualRoom'])){$b['room']=$b['fixed'];$fixed[]=$b;}elseif($b['gender']==='unknown'&&!self::groundsUser($b))$unknown[]=$b;elseif($b['fixed']){$b['room']=$b['fixed'];$fixed[]=$b;}}
   foreach($merged as $b)if(!$b['fixed']&&($b['gender']!=='unknown'||self::groundsUser($b))){
-   $rooms=array_values(array_filter(self::rooms($b,$date),function($room)use($b,$fixed){foreach($fixed as $f)if($f['room']===$room&&self::concurrent($b,$f))return false;return true;}));
+   // Fixed rooms are exclusive; a manually chosen room may still be shared within the normal sharing rules.
+   $rooms=array_values(array_filter(self::rooms($b,$date),function($room)use($b,$fixed,$date){foreach($fixed as $f)if($f['room']===$room&&self::concurrent($b,$f)&&(empty($f['manualRoom'])||!self::share($b,self::unfixed($f),$date,$room)))return false;return true;}));
    $pending[]=['b'=>$b,'rooms'=>$rooms,'game'=>(bool)array_diff($b['activities'],['Training'])];
   }
   usort($pending,fn($a,$b)=>(int)$b['b']['guest']<=>(int)$a['b']['guest']?:(int)$b['game']<=>(int)$a['game']?:count($a['rooms'])<=>count($b['rooms'])?:$a['b']['start']<=>$b['b']['start']?:strcmp($a['b']['id'],$b['b']['id']));
@@ -71,12 +79,32 @@ final class Cabins {
   if($includeChanges&&array_filter($allocation['bookings'],fn($b)=>$b['kind']==='match')){
    $baseline=self::allocate(array_replace($allocation,['bookings'=>array_values(array_filter($allocation['bookings'],fn($b)=>$b['kind']==='training'))]),null,false);
    foreach($assigned as $b){$old=null;foreach($baseline['bookings'] as $o)if($o['id']===$b['id']){$old=$o;break;}
-    if($b['activities']!==['Training']||!($old['room']??null)||!$b['room']||$b['room']===$old['room'])continue;
+    if(!empty($b['manualRoom'])||$b['activities']!==['Training']||!($old['room']??null)||!$b['room']||$b['room']===$old['room'])continue;
     $notes[]=$b['team'].' · '.Planning::clock($b['start']).'–'.Planning::clock($b['end']).': Wegen eines Spiels von '.self::roomName($old['room']).' in '.self::roomName($b['room']).' verlegt.';$announced[$b['id']]=true;
    }
   }
-  if($includeChanges)foreach($assigned as $b){$preferred=self::preferredRoom($b,$date);if($preferred&&$b['room']&&$b['room']!==$preferred&&!isset($announced[$b['id']]))$notes[]=$b['team'].' · '.Planning::clock($b['start']).'–'.Planning::clock($b['end']).': Wegen anderer Belegungen von '.self::roomName($preferred).' in '.self::roomName($b['room']).' verlegt.';}
+  if($includeChanges)foreach($assigned as $b){$preferred=self::preferredRoom($b,$date);if(empty($b['manualRoom'])&&$preferred&&$b['room']&&$b['room']!==$preferred&&!isset($announced[$b['id']]))$notes[]=$b['team'].' · '.Planning::clock($b['start']).'–'.Planning::clock($b['end']).': Wegen anderer Belegungen von '.self::roomName($preferred).' in '.self::roomName($b['room']).' verlegt.';}
 
+  foreach($assigned as &$entry)unset($entry['manualRoom']);unset($entry);
   return array_merge(['bookings'=>$assigned,'confirmed'=>$allocation['automatic'],'conflicts'=>$conflicts],$notes?['notes'=>$notes]:[]);
+ }
+ /** Rule problems for one team's cabin in a computed plan (used for manual changes). */
+ public static function roomIssues(array $plan,string $team,string $date):array{
+  $b=null;foreach($plan['bookings'] as $x)if($x['team']===$team){$b=$x;break;}
+  if(!$b)return [];if(!$b['room'])return [$team.': keine Kabine frei.'];
+  $issues=[];$self=self::unfixed(array_replace($b,['manualRoom'=>true]));
+  if(self::women($b)&&!in_array($b['room'],['home1','home2'],true))$issues[]='Die Damen nutzen sonst nur die 1. oder 2. Heimkabine.';
+  foreach($plan['bookings'] as $o){
+   if($o['team']===$team||$o['room']!==$b['room']||!self::concurrent($b,$o))continue;
+   $other=isset($o['manual'])?array_replace($o,['fixed'=>null]):$o;if(self::share($self,$other,$date,$b['room']))continue;
+   $when=Planning::clock(max($b['start'],$o['start'])).'–'.Planning::clock(min($b['end'],$o['end']));
+   $issues[]=match(true){
+    $o['guest']!==$b['guest']=>"Heim- und Gastteam gleichzeitig: {$o['team']} ($when).",
+    $o['gender']!=='unknown'&&$b['gender']!=='unknown'&&$o['gender']!==$b['gender']=>"Jungen- und Mädchenteam gleichzeitig: {$o['team']} ($when).",
+    in_array($o['team'],['1. Herren','2. Herren'],true)=>"Feste Kabine der {$o['team']} ($when).",
+    default=>"Kabine gleichzeitig mit {$o['team']} – Erwachsene nutzen Kabinen allein ($when)."
+   };
+  }
+  return $issues;
  }
 }

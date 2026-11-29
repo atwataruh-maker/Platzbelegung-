@@ -16,7 +16,7 @@ final class Planning {
  public static function trainings(string $date):array{$all=json_decode(file_get_contents(__DIR__.'/training.json'),true,512,JSON_THROW_ON_ERROR);$day=(int)(new \DateTimeImmutable($date))->format('w');return array_values(array_filter($all,fn($t)=>$t['day']===$day&&(!isset($t['activeFrom'])||$date>=$t['activeFrom'])));}
  private static function clash(array $segments,array $bookings):array{return array_values(array_filter($bookings,function($b)use($segments){foreach($b['segments'] as $s)foreach($segments as $t)if($s['start']<$t['end']&&$t['start']<$s['end']&&array_intersect($s['fields'],$t['fields']))return true;return false;}));}
  private static function seg(int $start,int $end,array $fields):array{return compact('start','end','fields');}
- private static function booking(array $t,array $segments):array{return ['id'=>$t['id'],'kind'=>'training','title'=>$t['team'],'segments'=>$segments];}
+ private static function booking(array $t,array $segments):array{return ['id'=>$t['id'],'kind'=>'training','title'=>$t['team'],'segments'=>$segments]+(isset($t['manualInfo'])?['manual'=>$t['manualInfo']]:[]);}
  private static function choices(array $t):array{
   $grass=$t['small']?[['r1'],['r2'],['r3'],['corner']]:[['r1'],['r2','r3']];
   $onGrass=(bool)array_intersect($t['segments'][0]['fields'],['r1','r2','r3','corner']);
@@ -36,7 +36,11 @@ final class Planning {
   $sides=$m['location']==='Vereinsduell'?[$m['home'],$m['away']]:($m['location']==='Auswärts'?[$m['away']]:[$m['home']]);
   return array_values(array_filter(array_map(fn($t)=>self::clubTeam($t,$m['category'],$names),$sides)));
  }
- public static function allocate(string $date,?array $schedule,bool $sourceUsable=true,?array $template=null):array{
+ /**
+  * $manual: day-specific changes by training id, e.g. ['1-D2-Junioren'=>['fields'=>['r1'],'start'=>1050,'end'=>1140,'note'=>'…','by'=>'Max']]
+  * or ['cancel'=>true]. Manual sessions are placed right after the matches and are never displaced automatically.
+  */
+ public static function allocate(string $date,?array $schedule,bool $sourceUsable=true,?array $template=null,?array $manual=null):array{
   $template??=self::trainings($date);$template=array_map(fn($t)=>$t['team']==='SF Nordvelen'?array_replace($t,['team'=>'Nordvelen']):$t,$template);$result=['date'=>$date,'bookings'=>[],'changes'=>[],'cancelled'=>[],'conflicts'=>[],'warnings'=>[],'automatic'=>false];
   $trainingNames=array_column($template,'team');
   // A team that plays today (home or away) does not train today.
@@ -49,6 +53,23 @@ final class Planning {
   }
   foreach($template as $t)if(isset($playing[$t['team']]))$result['cancelled'][]=['team'=>$t['team'],'time'=>self::clock(min(array_column($t['segments'],'start'))).'–'.self::clock(max(array_column($t['segments'],'end'))),'from'=>implode(' / ',array_unique(array_map(fn($s)=>self::label($s['fields']),$t['segments']))),'reason'=>$playing[$t['team']]];
   $template=array_values(array_filter($template,fn($t)=>!isset($playing[$t['team']])));
+  $manual=array_filter($manual??[],'is_array');
+  if($manual){
+   $kept=[];
+   foreach($template as $t){
+    $m=$manual[$t['id']]??null;if(!$m){$kept[]=$t;continue;}
+    $start=min(array_column($t['segments'],'start'));$end=max(array_column($t['segments'],'end'));$from=implode(' / ',array_unique(array_map(fn($s)=>self::label($s['fields']),$t['segments'])));
+    $info=['team'=>$t['team'],'time'=>self::clock($start).'–'.self::clock($end),'from'=>$from,'note'=>$m['note']??null,'reason'=>$m['reason']??null,'by'=>$m['by']??null];
+    if(!empty($m['cancel'])){$result['cancelled'][]=['team'=>$t['team'],'time'=>$info['time'],'from'=>$from,'reason'=>'Manuell abgesagt'.(($m['note']??'')!==''?': '.$m['note']:''),'manual'=>true,'id'=>$t['id']];$result['manual'][]=$info+['action'=>'cancel'];continue;}
+    $fields=isset($m['fields'])&&$m['fields']?array_values($m['fields']):null;$ns=$m['start']??null;$ne=$m['end']??null;
+    if($fields||$ns!==null||$ne!==null){
+     $ns??=$start;$ne??=$end;$fields??=array_values(array_unique(array_merge(...array_column($t['segments'],'fields'))));
+     $t['segments']=[self::seg($ns,$ne,$fields)];$t['manual']=true;$info+=['action'=>'move','to'=>self::label($fields),'newTime'=>self::clock($ns).'–'.self::clock($ne)];
+    }else $info+=['action'=>'note'];
+    $t['manualInfo']=$info;$result['manual'][]=$info;$kept[]=$t;
+   }
+   $template=$kept;
+  }
   $originals=array_map(fn($t)=>self::booking($t,$t['segments']),$template);$reserves=[];
   if((new \DateTimeImmutable($date))->format('w')==='5')foreach([[990,1230,self::FRONT],[1050,1080,self::BACK],[1170,1230,self::BACK]] as $i=>[$start,$end,$fields])$reserves[]=['id'=>'reserve-'.$i,'kind'=>'reserve','title'=>'Spielreserve','segments'=>[self::seg($start,$end,$fields)]];
   $inRange=$schedule&&$schedule['from']<=$date&&$schedule['to']>=$date;
@@ -85,7 +106,9 @@ final class Planning {
   }
   $result['automatic']=$trusted;if(!$trusted){$result['bookings']=[...$originals,...$games,...$reserves];return $result;}
   $fixed=$games;$displaced=[];
-  foreach($template as $t){$cause=self::clash($t['segments'],$fixed);if($cause)$displaced[]=['t'=>$t,'cause'=>$cause];else $fixed[]=self::booking($t,$t['segments']);}
+  // Manually placed sessions stay where they were put (even on a conflict); everyone else plans around them.
+  foreach($template as $t)if(!empty($t['manual']))$fixed[]=self::booking($t,$t['segments']);
+  foreach($template as $t){if(!empty($t['manual']))continue;$cause=self::clash($t['segments'],$fixed);if($cause)$displaced[]=['t'=>$t,'cause'=>$cause];else $fixed[]=self::booking($t,$t['segments']);}
   $options=[];foreach($displaced as $d){$t=$d['t'];$start=min(array_column($t['segments'],'start'));$end=max(array_column($t['segments'],'end'));$d['start']=$start;$d['end']=$end;$d['options']=array_values(array_filter(self::choices($t),fn($f)=>!self::clash([self::seg($start,$end,$f)],[...$fixed,...$reserves])));$options[]=$d;}
   usort($options,fn($a,$b)=>count($a['options'])<=>count($b['options'])?:$a['start']<=>$b['start']?:strcmp($a['t']['id'],$b['t']['id']));
   $best=[];$bestCount=-1;$bestMain=PHP_INT_MAX;$nodes=0;
@@ -101,4 +124,17 @@ final class Planning {
   }
   $result['bookings']=[...$fixed,...$reserves];return $result;
  }
+ /** Rule problems of a manually placed session in a computed day plan. */
+ public static function manualIssues(array $result,string $id):array{
+  $b=null;foreach($result['bookings'] as $x)if($x['id']===$id&&$x['kind']==='training'){$b=$x;break;}
+  if(!$b||!$b['segments'])return [];$issues=[];$fields=array_merge(...array_column($b['segments'],'fields'));
+  foreach($result['bookings'] as $o){
+   if($o['id']===$id||!($o['kind']==='match'||isset($o['manual']))||!self::clash($b['segments'],[$o]))continue;
+   $issues[]=$o['kind']==='match'?"Überschneidung mit dem Spiel {$o['title']}.":"Überschneidung mit {$o['title']} (ebenfalls manuell gesetzt).";
+  }
+  if(array_intersect($fields,self::MAIN)&&!($b['title']==='1. Herren'||preg_match('/Junior(?:en|innen)/i',$b['title'])))$issues[]='Der Hauptplatz ist nur für die 1. Herren und die Jugend vorgesehen.';
+  if(!array_diff(self::TURF,$fields))$issues[]='Ein Training bekommt normalerweise keinen kompletten Kunstrasen.';
+  return $issues;
+ }
+ public static function fieldLabel(array $fields):string{return self::label($fields);}
 }
